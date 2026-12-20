@@ -1,0 +1,310 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Minecraft Bot Panel</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  background: #090d16;
+  color: #edf2ff;
+  font-family: Arial, sans-serif;
+  padding: 20px;
+  margin: 0;
+}
+
+main {
+  max-width: 850px;
+  margin: auto;
+}
+
+h1 { color: #8b9cff; }
+
+.panel {
+  background: #141c2b;
+  border: 1px solid #28364d;
+  border-radius: 14px;
+  padding: 20px;
+  margin: 16px 0;
+}
+
+input {
+  width: 100%;
+  padding: 13px;
+  background: #0c1422;
+  border: 1px solid #34445e;
+  border-radius: 8px;
+  color: white;
+}
+
+button {
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 8px;
+  margin: 10px 5px 0 0;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.join { background: #25b875; color: white; }
+.leave { background: #e34d5b; color: white; }
+.chat { background: #6659d9; color: white; }
+
+.stats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stat {
+  background: #0c1422;
+  padding: 15px;
+  border-radius: 8px;
+  flex: 1;
+  min-width: 100px;
+}
+
+.stat strong {
+  display: block;
+  font-size: 25px;
+}
+
+.bot {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid #28364d;
+}
+
+.online { color: #39dc91; }
+.connecting { color: #f3bd54; }
+.offline, .error, .kicked { color: #ff6675; }
+
+#logs {
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>✦ Minecraft Bot Panel</h1>
+
+<div class="panel">
+<h3>Authentication</h3>
+
+<input id="token" type="password"
+placeholder="Dashboard admin token">
+
+<button onclick="connect()">Connect</button>
+
+<p id="message">Disconnected</p>
+</div>
+
+<div class="panel">
+<h3>Server</h3>
+<p>unboundsmp.my.id:7856</p>
+<p>Bot slots: 20</p>
+</div>
+
+<div class="panel">
+<h3>Statistics</h3>
+
+<div class="stats">
+  <div class="stat">
+    Total<strong id="total">0</strong>
+  </div>
+
+  <div class="stat">
+    Online<strong id="online">0</strong>
+  </div>
+
+  <div class="stat">
+    Connecting<strong id="connecting">0</strong>
+  </div>
+</div>
+
+<button class="join" id="join"
+onclick="joinAll()" disabled>
+Join All
+</button>
+
+<button class="leave" id="leave"
+onclick="leaveAll()" disabled>
+Leave All
+</button>
+</div>
+
+<div class="panel">
+<h3>Chat Test</h3>
+
+<p>I love this server so much ❤️</p>
+
+<button class="chat" id="chatStart"
+onclick="chatStart()" disabled>
+Start Test
+</button>
+
+<button class="leave" id="chatStop"
+onclick="chatStop()" disabled>
+Stop Test
+</button>
+
+<p><small>Private test mode only.</small></p>
+</div>
+
+<div class="panel">
+<h3>Bot List</h3>
+<div id="bots">Waiting...</div>
+</div>
+
+<div class="panel">
+<h3>Live Console</h3>
+<div id="logs">No logs yet.</div>
+</div>
+
+</main>
+
+<script>
+let token = '';
+let timer = null;
+
+async function api(endpoint, method = 'GET') {
+  const response = await fetch('/api/' + endpoint, {
+    method,
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    }
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Request failed');
+  }
+
+  return data;
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[c]);
+}
+
+async function connect() {
+  token = document.getElementById('token').value;
+
+  try {
+    await refresh();
+
+    document.getElementById('message').textContent =
+      'Connected';
+
+    ['join', 'leave', 'chatStart', 'chatStop']
+      .forEach(id => {
+        document.getElementById(id).disabled = false;
+      });
+
+    clearInterval(timer);
+    timer = setInterval(refresh, 2000);
+
+  } catch (error) {
+    document.getElementById('message').textContent =
+      error.message;
+  }
+}
+
+async function joinAll() {
+  try {
+    await api('join', 'POST');
+    await refresh();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function leaveAll() {
+  try {
+    await api('leave', 'POST');
+    await refresh();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function chatStart() {
+  try {
+    await api('chat/start', 'POST');
+    await refresh();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function chatStop() {
+  try {
+    await api('chat/stop', 'POST');
+    await refresh();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function refresh() {
+  const data = await api('status');
+  const bots = data.bots;
+
+  document.getElementById('total').textContent =
+    bots.length;
+
+  document.getElementById('online').textContent =
+    bots.filter(b => b.status === 'online').length;
+
+  document.getElementById('connecting').textContent =
+    bots.filter(b => b.status === 'connecting').length;
+
+  document.getElementById('bots').innerHTML =
+    bots.map(b => `
+      <div class="bot">
+        <span>${escapeHTML(b.username)}</span>
+        <strong class="${escapeHTML(b.status)}">
+          ${escapeHTML(b.status.toUpperCase())}
+        </strong>
+      </div>
+    `).join('') || 'No active bots';
+
+  document.getElementById('logs').innerHTML =
+    data.logs.map(l => `
+      <p>${escapeHTML(l.time)} —
+      ${escapeHTML(l.message)}</p>
+    `).join('');
+
+  document.getElementById('chatStart').disabled =
+    data.chatTest;
+
+  document.getElementById('chatStop').disabled =
+    !data.chatTest;
+}
+</script>
+</body>
+</html>
