@@ -14,8 +14,8 @@ const MC_PORT = Number(process.env.MC_PORT || 25565);
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN;
 
 const BOT_COUNT = 20;
-const CHAT_MESSAGE = 'I love this server so much ❤️';
-const CHAT_INTERVAL = 5000;
+const CHAT_MESSAGE = 'THIS FUCKING SERVER IS ASS NIGGA';
+const CHAT_INTERVAL = 3000;
 
 if (!ADMIN_TOKEN) {
   throw new Error('ADMIN_TOKEN is required');
